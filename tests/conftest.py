@@ -1,0 +1,149 @@
+"""Shared fixtures: which site to test, desktop + phone runs, and stubs.
+
+By default the tests visit https://androidkumarx.com. With SITE_DIR set to a
+built copy of the site, they serve and test that instead, the way Cloudflare
+would (clean URLs, 404.html for unknown paths). The site's own CI does this
+before every deploy.
+"""
+
+import os
+import re
+import socket
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import BrowserContext, Page
+
+ROOT = Path(__file__).resolve().parent.parent
+LIVE = "https://androidkumarx.com"
+
+ROUTES = [
+    ("/", re.compile("Saachin here")),
+    ("/about", re.compile("Saachin VK")),
+    ("/eats", re.compile("SVK Eats")),
+    ("/projects", re.compile("Projects")),
+    ("/blog", re.compile("Blog")),
+    ("/ama", re.compile("Got a question")),
+]
+
+# What the Worker's /api/eats returns: 12 posts, newest first, photos on
+# Instagram's CDN
+POSTS = [
+    {
+        "id": str(i),
+        "permalink": f"https://www.instagram.com/p/post{i}/",
+        "caption": f"Food review number {i}",
+        "image": f"https://scontent.cdninstagram.com/v/{i}.jpg?oe=1",
+        "timestamp": f"2026-12-{20 - i:02d}T12:00:00+0000",
+    }
+    for i in range(12)
+]
+
+# 1x1 PNG standing in for third-party images
+PIXEL = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c02"
+    "0000000b4944415478da63fcff1f0003030200efa2a75b0000000049454e44ae426082"
+)
+
+
+def _wait_for_port(port: int, timeout: float = 20) -> None:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        with socket.socket() as s:
+            if s.connect_ex(("127.0.0.1", port)) == 0:
+                return
+        time.sleep(0.2)
+    raise RuntimeError(f"serve did not start on port {port}")
+
+
+def pytest_collection_modifyitems(config, items):
+    """Leaves out combinations that make no sense, so they are never counted."""
+    keep, drop = [], []
+    for item in items:
+        params = item.callspec.params if hasattr(item, "callspec") else {}
+        browser, screen = params.get("browser_name", "chromium"), params.get("browser_context_args", "desktop")
+        pointless = (
+            # Playwright's Firefox has no phone mode
+            (browser == "firefox" and screen == "mobile")
+            or (item.get_closest_marker("looks") and browser != "chromium")
+            or (item.get_closest_marker("once") and (browser, screen) != ("chromium", "desktop"))
+        )
+        (drop if pointless else keep).append(item)
+    config.hook.pytest_deselected(items=drop)
+    items[:] = keep
+
+
+@pytest.fixture(scope="session")
+def base_url():
+    """The live site, or one `serve` of SITE_DIR per xdist worker."""
+    site = os.environ.get("SITE_DIR")
+    if not site:
+        yield LIVE
+        return
+    if not (Path(site) / "index.html").exists():
+        pytest.exit(f"no index.html in SITE_DIR ({site}): build the site first")
+    worker = os.environ.get("PYTEST_XDIST_WORKER", "gw0")
+    port = 4173 + int(worker.removeprefix("gw"))
+    server = subprocess.Popen(
+        [ROOT / "node_modules/.bin/serve", site, "-l", str(port), "--no-port-switching"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        _wait_for_port(port)
+        yield f"http://localhost:{port}"
+    finally:
+        server.terminate()
+        server.wait()
+
+
+@pytest.fixture(scope="session", params=["desktop", "mobile"])
+def browser_context_args(browser_context_args, playwright, browser_name, request):
+    """Every test runs twice: a desktop window and a phone (an iPhone in
+    WebKit, a Pixel in Chromium)."""
+    if request.param == "desktop":
+        return {**browser_context_args, "viewport": {"width": 1280, "height": 720}}
+    device = dict(playwright.devices["iPhone 15" if browser_name == "webkit" else "Pixel 7"])
+    device.pop("default_browser_type", None)
+    return {**browser_context_args, **device}
+
+
+def install_stubs(target: Page | BrowserContext) -> None:
+    """Same answers every time: Spotify, the Instagram feed and its photos are
+    faked, whichever site is being tested."""
+    # Whatever version of the site this is, a test question must never reach
+    # the real Google Form
+    target.route(re.compile(r"docs\.google\.com|forms\.gle"), lambda route: route.abort())
+    target.route("**/api/ama", lambda route: route.abort())
+    target.route("**/api/now-playing", lambda route: route.fulfill(json={"isPlaying": False}))
+    target.route("**/api/eats", lambda route: route.fulfill(json={"posts": POSTS}))
+    target.route(
+        re.compile(r"cdninstagram\.com|fbcdn\.net"),
+        lambda route: route.fulfill(content_type="image/png", body=PIXEL),
+    )
+
+
+def collect_errors(page: Page) -> list[str]:
+    """Uncaught exceptions plus console errors, minus resource-load noise."""
+    errors: list[str] = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.on(
+        "console",
+        lambda msg: msg.type == "error"
+        and not msg.text.startswith("Failed to load resource")
+        and errors.append(msg.text),
+    )
+    return errors
+
+
+@pytest.fixture
+def page(page: Page) -> Page:
+    install_stubs(page)
+    return page
+
+
+@pytest.fixture
+def page_errors(page: Page) -> list[str]:
+    return collect_errors(page)

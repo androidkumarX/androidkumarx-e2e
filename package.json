@@ -1,0 +1,9 @@
+{
+  "name": "androidkumarx-e2e",
+  "private": true,
+  "description": "Only what the Python suite borrows from npm: the axe-core engine, and a server for testing a local build",
+  "dependencies": {
+    "axe-core": "4.14.0",
+    "serve": "14"
+  }
+}
