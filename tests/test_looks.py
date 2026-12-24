@@ -9,10 +9,15 @@ spot a design change, and each extra one is another set to approve.
 After a design change on purpose:
     UPDATE_LOOKS=1 uv run pytest tests/test_looks.py
 then look at the changed pictures before committing them.
+
+Linux spaces letters a few pixels wider than a Mac. Where that adds up to
+too much, tests/looks/linux/ has its own copy, which GitHub uses. After a
+design change, take those from the failed run's "failed-chromium" download.
 """
 
 import io
 import os
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -45,6 +50,9 @@ def difference(a: Image.Image, b: Image.Image) -> int:
 
 def check(page: Page, take: Callable[[], bytes], name: str) -> None:
     approved = LOOKS / f"{name}.png"
+    own = LOOKS / sys.platform / approved.name
+    if own.exists():
+        approved = own
     if os.environ.get("UPDATE_LOOKS"):
         page.wait_for_timeout(1000)
         approved.parent.mkdir(exist_ok=True)

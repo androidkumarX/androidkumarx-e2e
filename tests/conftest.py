@@ -125,6 +125,39 @@ def install_stubs(target: Page | BrowserContext) -> None:
     )
 
 
+# The pages arrive as finished HTML, and React takes them over a moment later.
+# On a slow computer a test can click or type before that, and nothing
+# happens. Ready = React's own tree has no part left that it hasn't taken over
+REACT_READY = """() => {
+  const key = Object.keys(document).find((k) => k.startsWith('__reactContainer$'));
+  const root = key && document[key]?.stateNode?.current;
+  if (!root || root.memoizedState.isDehydrated) return false;
+  const todo = [root.child];
+  while (todo.length) {
+    const fiber = todo.pop();
+    if (!fiber) continue;
+    if (fiber.memoizedState?.dehydrated) return false;
+    todo.push(fiber.sibling, fiber.child);
+  }
+  return true;
+}"""
+
+
+def wait_for_react(page: Page) -> None:
+    """Makes every page load in this tab wait until the page really works."""
+
+    def then_wait(load):
+        def wrapped(*args, **kwargs):
+            response = load(*args, **kwargs)
+            page.wait_for_function(REACT_READY)
+            return response
+
+        return wrapped
+
+    page.goto = then_wait(page.goto)
+    page.reload = then_wait(page.reload)
+
+
 def collect_errors(page: Page) -> list[str]:
     """Uncaught exceptions plus console errors, minus resource-load noise."""
     errors: list[str] = []
@@ -141,6 +174,7 @@ def collect_errors(page: Page) -> list[str]:
 @pytest.fixture
 def page(page: Page) -> Page:
     install_stubs(page)
+    wait_for_react(page)
     return page
 
 

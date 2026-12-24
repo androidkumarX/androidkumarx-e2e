@@ -24,7 +24,9 @@ def test_toggle_flips_theme_survives_reload_and_repaints_browser_bar(page: Page)
     light_bar = bar.get_attribute("content")
 
     page.get_by_role("button", name="Switch to dark mode").click()
-    expect(html).to_have_attribute("data-theme", "dark")
+    # The page crossfades, which a computer without a graphics card (GitHub's)
+    # draws very slowly in WebKit
+    expect(html).to_have_attribute("data-theme", "dark", timeout=30_000)
     expect(bar).not_to_have_attribute("content", light_bar or "")
 
     page.reload()
