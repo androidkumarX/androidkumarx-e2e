@@ -20,13 +20,13 @@ site's repo watches the real ones.
 
 ## What it covers
 
-105 checks. Repeated over browsers and screen sizes, that makes 439 runs:
+125 checks. Repeated over browsers and screen sizes, that makes 539 runs:
 
 | Browser | Desktop | Phone |
 |---|---|---|
-| Chromium | 105 | 97 |
-| WebKit (Safari's engine) | 79 | 79 |
-| Firefox | 79 | Playwright has no phone mode for it |
+| Chromium | 125 | 117 |
+| WebKit (Safari's engine) | 99 | 99 |
+| Firefox | 99 | Playwright has no phone mode for it |
 
 Tags decide what runs where, so repeats only happen where browsers can differ:
 
@@ -37,7 +37,7 @@ Tags decide what runs where, so repeats only happen where browsers can differ:
 | `looks` | Screenshots against approved copies, Chromium only |
 | `once` | Search and link-preview data: the same everywhere, so one browser at one size |
 
-Everything else (the career deck, themes, the Eats feed and the form) has no
+Everything else (the career deck, themes, the Eats feed and its search, the form) has no
 tag and runs everywhere.
 
 ## Run it

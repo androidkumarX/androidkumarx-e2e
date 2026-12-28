@@ -41,6 +41,34 @@ POSTS = [
     for i in range(12)
 ]
 
+# What /api/eats?year= returns: the search on /eats loads every year this way
+ARCHIVE = [
+    ("2026-05-01", "Smash burger night in Bangsar (NON-HALAL)", ""),
+    ("2025-04-01", "Nasi lemak breakfast in Petaling Jaya [Muslim-friendly]", "#nasilemak"),
+    ("2024-03-01", "Burger lunch in Shah Alam (HALAL)", ""),
+    ("2023-02-01", "Vegetarian dinner @thosaicafe, best thosai around", ""),
+    # Only mentions a burger, and the shop itself has no label
+    ("2026-06-01", "Ramen in Sunway. " + "The broth was rich and the noodles had bite. " * 4
+     + "A burger for my halal mates next time.", ""),
+    *((f"2022-01-{day:02d}", f"Laksa number {day} in Penang", "") for day in range(1, 31)),
+]
+
+
+def year_of_posts(year: str) -> list[dict]:
+    return [
+        {
+            "id": f"a{i}",
+            "permalink": f"https://www.instagram.com/p/old{i}/",
+            "caption": caption,
+            "tags": tags,
+            "image": f"https://scontent.cdninstagram.com/v/old{i}.jpg?oe=1",
+            "timestamp": f"{date}T12:00:00+0000",
+        }
+        for i, (date, caption, tags) in enumerate(ARCHIVE)
+        if date.startswith(year)
+    ]
+
+
 # 1x1 PNG standing in for third-party images
 PIXEL = bytes.fromhex(
     "89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c02"
@@ -119,6 +147,10 @@ def install_stubs(target: Page | BrowserContext) -> None:
     target.route("**/api/ama", lambda route: route.abort())
     target.route("**/api/now-playing", lambda route: route.fulfill(json={"isPlaying": False}))
     target.route("**/api/eats", lambda route: route.fulfill(json={"posts": POSTS}))
+    target.route(
+        re.compile(r"/api/eats\?year="),
+        lambda route: route.fulfill(json={"posts": year_of_posts(route.request.url[-4:])}),
+    )
     target.route(
         re.compile(r"cdninstagram\.com|fbcdn\.net"),
         lambda route: route.fulfill(content_type="image/png", body=PIXEL),

@@ -5,7 +5,7 @@ Uses the official axe-core engine (node_modules/axe-core, the same build
 """
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 from conftest import ROOT, ROUTES
 
@@ -79,6 +79,13 @@ def test_eats_fallback_passes_axe(page: Page, design, theme):
     for path in ("/eats", "/"):
         assert scan(page, path, theme) == []
         assert page.locator(f"[data-eats-fallback={design}]").count() == 1
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("query", ["burger halal", "xyzzy"], ids=["results", "nothing-found"])
+def test_eats_search_passes_axe(page: Page, query, theme):
+    assert scan(page, f"/eats?search={query}", theme) == []
+    expect(page.get_by_role("status")).to_contain_text(query)
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
