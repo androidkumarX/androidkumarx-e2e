@@ -25,6 +25,7 @@ def button(page: Page, name: str):
     return page.get_by_role("button", name=name, exact=True)
 
 
+@pytest.mark.once
 @pytest.mark.parametrize(
     "query, found",
     [

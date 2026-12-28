@@ -2,65 +2,75 @@
 
 [![E2E](https://github.com/androidkumarX/androidkumarx-e2e/actions/workflows/e2e.yml/badge.svg)](https://github.com/androidkumarX/androidkumarx-e2e/actions/workflows/e2e.yml)
 
-The tests that guard [androidkumarx.com](https://androidkumarx.com), my own
-website. It's listed on the site's [Projects page](https://androidkumarx.com/projects)
-next to the suites I rebuilt from past jobs. This is the one I use today.
+This suite tests [androidkumarx.com](https://androidkumarx.com), my own website.
+Every change I make has to get past it before anyone sees it.
 
-Python, Playwright and pytest, with axe-core for accessibility.
+My other [projects](https://androidkumarx.com/projects) look back at how I
+tested in past jobs. This one is how I test today.
 
-## How it runs
+## What I'm really testing
 
-- **Before every deploy.** The site's code is private, but its CI runs this
-  suite against each new build. If a test fails, nothing goes live.
-- **Here**, against the live site: on every push and once a week.
+Things that break quietly. If a page is down, I'll hear about it. If it looks
+fine but is impacting something else, nobody will say a word. This suite exists
+to surface those problems before a visitor runs into them.
 
-Instagram, Spotify and the question form are faked, so results don't depend on
-them and no test question ever reaches my inbox. A separate daily check in the
-site's repo watches the real ones.
+Then there's how it feels to use. Nothing should jump, drift, or only work for
+people who browse the way I do.
 
-## What it covers
+## Principles
 
-125 checks. Repeated over browsers and screen sizes, that makes 539 runs:
+**Risk decides the effort.** Not everything deserves equal attention. Most of it
+goes to what would do the most damage if it was wrong and nobody noticed. Visual
+polish gets a lighter check.
 
-| Browser | Desktop | Phone |
-|---|---|---|
-| Chromium | 125 | 117 |
-| WebKit (Safari's engine) | 99 | 99 |
-| Firefox | 99 | Playwright has no phone mode for it |
+**Test behaviour, not implementation.** Wherever possible, tests describe what a
+visitor can see and do. Code underneath should be free to change without
+rewriting them.
 
-Tags decide what runs where, so repeats only happen where browsers can differ:
+**Plan for outages.** Some of my content comes from services I don't control,
+and they will go down at some point. I decide what visitors see when that
+happens, and test it like any other feature.
 
-| Tag | What it is |
-|---|---|
-| `smoke` | Pages load, the nav works, a question sends |
-| `a11y` | WCAG 2.1 AA scans in light and dark, and using the site with only a keyboard |
-| `looks` | Screenshots against approved copies, Chromium only |
-| `once` | Search and link-preview data: the same everywhere, so one browser at one size |
+**Accessibility is a requirement.** If a page can't be used with a keyboard, or
+read in either theme, it isn't working.
 
-Everything else (the career deck, themes, the Eats feed and its search, the form) has no
-tag and runs everywhere.
+**Results have to be trusted.** Outside services are replaced during tests, so a
+failure points to my site and not to someone else's. Those services are
+monitored separately, every day.
+
+**Coverage is a decision, not a count.** A test only repeats across browsers if
+a browser could change the result. Cutting a quarter of the runs made room for
+features that had no tests, and one of those new tests found a bug on its first
+run.
+
+**Nothing ships on a failure.** That applies to every change, however small.
+
+## What it won't tell me
+
+- How it feels on a real iPhone. Safari's engine gets me close, but it took my
+  own phone to notice that some sticker text came out too big.
+- What it's like with a screen reader. Automated checks only go so far.
+- Whether my design is any good. It can only tell me that it changed.
+
+That part still takes a person.
 
 ## Run it
 
-Needs [uv](https://docs.astral.sh/uv/) and Node.
+Python, Playwright and pytest, with axe-core for accessibility. You'll need
+[uv](https://docs.astral.sh/uv/) and Node.
 
 ```bash
 npm ci
 uv sync
 uv run playwright install
 
-uv run pytest                                    # live site, Chromium
-uv run pytest -m smoke                           # the quick check
-uv run pytest --browser webkit --browser firefox
-SITE_DIR=/path/to/built/site uv run pytest       # a local build instead
+uv run pytest -m smoke        # quick check
+uv run pytest -k eats         # one area
+uv run pytest                 # everything, in Chromium
+
+SITE_DIR=/path/to/build uv run pytest        # a local build, not the live site
+UPDATE_LOOKS=1 uv run pytest -m looks        # approve new screenshots
 ```
 
-After a design change on purpose, approve the new screenshots with
-`UPDATE_LOOKS=1 uv run pytest -m looks`, and look at them before committing.
-Linux and Windows have their own copies of some, explained in `tests/test_looks.py`.
-On Windows, WebKit leaves out the tests that Tab through links, because it skips them there.
-
-## What it doesn't cover
-
-- Real iPhones and the real Safari app. WebKit is close, not identical.
-- Screen readers. Scans and keyboard tests catch a lot, but not everything.
+Add `--browser webkit --browser firefox` for other browsers. If something
+fails, `test-results/` has a recording of what happened.

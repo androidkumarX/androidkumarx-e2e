@@ -1,6 +1,9 @@
+import base64
+import io
 import re
 
 import pytest
+from PIL import Image
 from playwright.sync_api import Page, Request, expect
 
 NAME = "Your name or social handle"
@@ -87,3 +90,49 @@ def test_question_is_capped_at_500_characters(page: Page):
     q.press("y")
     expect(q).to_have_value("x" * 500)
     expect(page.get_by_text("500/500")).to_be_visible()
+
+
+@pytest.mark.once
+def test_long_answer_opens_and_closes(page: Page):
+    page.goto("/ama")
+    answer = page.locator("[class*=answeredCard] [class*=answeredAnswer]")
+    clipped = "e => e.scrollHeight > e.clientHeight + 1"
+    assert answer.evaluate(clipped)
+    page.get_by_role("button", name="read full answer").click()
+    assert not answer.evaluate(clipped)
+    page.get_by_role("button", name="show less").click()
+    assert answer.evaluate(clipped)
+
+
+# Stands in for the phone's share menu and the clipboard, and keeps the picture
+CATCH_STICKER = """(phone) => {
+  const keep = async (blob) => {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    window.sticker = btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));
+  };
+  const swap = (target, name, value) => Object.defineProperty(target, name, { value, configurable: true });
+  swap(navigator, "canShare", () => phone);
+  swap(navigator, "share", ({ files }) => keep(files[0]));
+  swap(navigator, "clipboard", { write: async ([item]) => keep(await item.getType("image/png")) });
+}"""
+
+
+def test_share_sticker_makes_a_complete_picture(page: Page):
+    phone = page.viewport_size["width"] < 680
+    page.goto("/ama")
+    page.evaluate(CATCH_STICKER, phone)
+    page.get_by_role("button", name="Share as sticker").first.click()
+    page.wait_for_function("() => window.sticker")
+    picture = Image.open(io.BytesIO(base64.b64decode(page.evaluate("sticker")))).convert("RGBA")
+    spot = page.evaluate("""() => {
+      const card = document.querySelector("[class*=stickerStage] > div").getBoundingClientRect();
+      const face = document.querySelector("[class*=stickerAvatar]").getBoundingClientRect();
+      return { width: card.width, box: [face.left - card.left, face.top - card.top, face.right - card.left, face.bottom - card.top] };
+    }""")
+    scale = picture.width / spot["width"]
+    assert picture.getpixel((0, 0))[3] == 0, "the corners should be see-through"
+    # Safari can leave photos out of pictures made this way
+    face = picture.crop([round(v * scale) for v in spot["box"]])
+    assert len(face.convert("RGB").getcolors(1 << 24)) > 500, "the photo is missing"
+    if not phone:
+        expect(page.get_by_text("Sticker copied")).to_be_visible()

@@ -1,8 +1,4 @@
-"""/eats end to end: the live Instagram feed as visitors get it.
-
-/api/eats is faked (see conftest), so this checks what the page does with
-the posts, and what it shows when Instagram is unavailable.
-"""
+"""/eats with a faked feed (see conftest), and when Instagram is unavailable."""
 
 import re
 
@@ -34,21 +30,25 @@ def test_photos_render_square(cards):
     assert box and abs(box["width"] - box["height"]) <= 1
 
 
+@pytest.mark.once
 def test_posts_are_newest_first_with_machine_readable_dates(cards):
     stamps = cards.locator("time").evaluate_all("els => els.map(e => e.getAttribute('datetime'))")
     assert stamps == [p["timestamp"] for p in POSTS]
 
 
+@pytest.mark.once
 def test_first_row_loads_eagerly_and_the_rest_lazily(cards):
     loading = cards.locator("img").evaluate_all("els => els.map(e => e.getAttribute('loading'))")
     assert loading == ["eager"] * 3 + ["lazy"] * (len(POSTS) - 3)
 
 
+@pytest.mark.once
 def test_every_photo_has_alt_text(cards):
     for img in cards.locator("img").all():
         assert (img.get_attribute("alt") or "").strip()
 
 
+@pytest.mark.once
 def test_cards_open_instagram_in_a_new_tab_safely(cards):
     for card in cards.all():
         assert card.get_attribute("target") == "_blank"
@@ -92,6 +92,7 @@ def test_fallback_hides_the_tap_hint_and_duplicate_button(page: Page, cards):
     expect(more).to_be_hidden()
 
 
+@pytest.mark.once
 def test_fallback_design_sticks_for_a_visit_and_rotates_on_the_next(page: Page):
     feed_down(page)
     seen = []
@@ -108,13 +109,25 @@ def foods(page: Page) -> list[str]:
     return page.locator("[data-food]").evaluate_all("els => els.map(e => e.dataset.food)")
 
 
-def test_loading_food_shuffles_and_nothing_jumps_when_posts_arrive(page: Page):
+def test_nothing_jumps_when_posts_arrive(page: Page):
     waiting = []
     page.route("**/api/eats", lambda route: waiting.append(route))
     page.goto("/eats")
     line = page.get_by_role("status").filter(has_text="plating the latest eats")
     expect(line).to_be_visible()
-    # Record each card's drawings over a few bounces
+    grid = page.locator("[class*=eats_grid]")
+    before = grid.bounding_box()
+    waiting[0].fulfill(json={"posts": POSTS})
+    expect(page.locator(CARDS)).to_have_count(len(POSTS))
+    expect(line).to_have_count(0)
+    after = grid.bounding_box()
+    assert before and after and abs(before["y"] - after["y"]) <= 1
+
+
+@pytest.mark.once
+def test_loading_food_shuffles(page: Page):
+    page.route("**/api/eats", lambda route: None)
+    page.goto("/eats")
     seen = page.evaluate("""async () => {
       const cards = [...document.querySelectorAll("[data-food]")];
       const seen = cards.map((c) => [c.dataset.food]);
@@ -129,15 +142,9 @@ def test_loading_food_shuffles_and_nothing_jumps_when_posts_arrive(page: Page):
         assert all(a != b for a, b in zip(card, card[1:])), "a card kept its drawing"
     # Rows are not copies of each other
     assert any(seen[i] != seen[i + 3] for i in range(9))
-    grid = page.locator("[class*=eats_grid]")
-    before = grid.bounding_box()
-    waiting[0].fulfill(json={"posts": POSTS})
-    expect(page.locator(CARDS)).to_have_count(len(POSTS))
-    expect(line).to_have_count(0)
-    after = grid.bounding_box()
-    assert before and after and abs(before["y"] - after["y"]) <= 1
 
 
+@pytest.mark.once
 def test_loading_food_stays_still_with_reduced_motion(page: Page):
     page.emulate_media(reduced_motion="reduce")
     page.route("**/api/eats", lambda route: None)
@@ -150,6 +157,7 @@ def test_loading_food_stays_still_with_reduced_motion(page: Page):
         assert foods(page) == first
 
 
+@pytest.mark.once
 def test_plating_line_is_backspaced_away_once_the_posts_arrive(page: Page):
     waiting = []
     page.route("**/api/eats", lambda route: waiting.append(route))

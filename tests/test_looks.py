@@ -2,9 +2,8 @@
 tests/looks/.
 
 Both pictures are averaged into 24px patches, and the patch that changed most
-decides. That smooths out hairline font differences, and still catches one
-missing nav icon or a slightly wrong background. Chromium only: one browser is enough to
-spot a design change, and each extra one is another set to approve.
+decides: that ignores hairline font differences, and still catches a missing
+nav icon. Chromium only, as each extra browser is another set to approve.
 
 After a design change on purpose:
     UPDATE_LOOKS=1 uv run pytest tests/test_looks.py

@@ -1,9 +1,4 @@
-"""Homepage career deck end to end: newest role on top, peeling away on scroll.
-
-The deck is scroll-driven, so these tests scroll to exact points along its
-runway and check what a visitor would see there: where the heading sits,
-which card is showing, and that the section below never leaves a gap.
-"""
+"""Homepage career deck: newest role on top, peeling away on scroll."""
 
 import pytest
 from playwright.sync_api import Browser, Page, expect
@@ -110,7 +105,6 @@ def test_page_scrolls_on_once_the_last_card_is_reached(home: Page):
     pinned = scroll_to(home, 1.0)
     after = scroll_to(home, 1.3)
     assert after["heading"] < pinned["heading"] - 50
-    # Everything moves together: no jump between the deck and the section below
     moved_heading = pinned["heading"] - after["heading"]
     moved_below = pinned["belowTop"] - after["belowTop"]
     assert abs(moved_heading - moved_below) <= 2

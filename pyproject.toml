@@ -21,5 +21,6 @@ markers = [
   "smoke: the quick check: pages load, the nav works, a question sends",
   "a11y: accessibility scans and keyboard use",
   "looks: screenshots, compared in Chromium only",
-  "once: reads page code that is the same everywhere, so one browser at one size is enough",
+  "chromium: every browser would say the same, but screen size matters",
+  "once: the same in every browser and size, or a detail that only needs one look",
 ]

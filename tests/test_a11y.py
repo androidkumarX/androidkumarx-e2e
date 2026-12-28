@@ -1,15 +1,11 @@
-"""WCAG 2.1 AA scan of every page in both themes.
-
-Uses the official axe-core engine (node_modules/axe-core, the same build
-@axe-core/playwright wraps), injected straight into the page.
-"""
+"""WCAG 2.1 AA scan of every page in both themes, with axe-core."""
 
 import pytest
 from playwright.sync_api import Page, expect
 
 from conftest import ROOT, ROUTES
 
-pytestmark = pytest.mark.a11y
+pytestmark = [pytest.mark.a11y, pytest.mark.chromium]
 
 AXE = ROOT / "node_modules" / "axe-core" / "axe.min.js"
 TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]
@@ -37,9 +33,8 @@ SETTLED = """() => {
   return window.__still >= 30;
 }"""
 
-# Decorative text that is exempt from contrast (WCAG 1.4.3 "incidental"):
-# the languages panel ghosts are aria-hidden, faint by design, and the
-# proficiency they whisper is spelled out in full right beside them
+# Exempt from contrast (WCAG 1.4.3 "incidental"): faint by design, hidden from
+# screen readers, and spelled out in full right beside them
 DECORATIVE = ['[class*="langGhost"]']
 
 RUN_AXE = """async ([tags, exclude]) => {

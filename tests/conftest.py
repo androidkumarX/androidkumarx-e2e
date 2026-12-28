@@ -101,7 +101,7 @@ def pytest_collection_modifyitems(config, items):
         pointless = (
             # Playwright's Firefox has no phone mode
             (browser == "firefox" and screen == "mobile")
-            or (item.get_closest_marker("looks") and browser != "chromium")
+            or ((item.get_closest_marker("looks") or item.get_closest_marker("chromium")) and browser != "chromium")
             or (item.get_closest_marker("once") and (browser, screen) != ("chromium", "desktop"))
             or (sys.platform == "win32" and browser == "webkit" and item.originalname in NEEDS_TAB_TO_REACH_LINKS)
         )
