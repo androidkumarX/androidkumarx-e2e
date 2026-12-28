@@ -10,6 +10,7 @@ import os
 import re
 import socket
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -86,6 +87,11 @@ def _wait_for_port(port: int, timeout: float = 20) -> None:
     raise RuntimeError(f"serve did not start on port {port}")
 
 
+# Playwright's WebKit on Windows skips links when Tab is pressed, and has no
+# other key that reaches them
+NEEDS_TAB_TO_REACH_LINKS = {"test_tab_walks_the_nav_in_order", "test_every_stop_is_visible_and_none_is_a_trap"}
+
+
 def pytest_collection_modifyitems(config, items):
     """Leaves out combinations that make no sense, so they are never counted."""
     keep, drop = [], []
@@ -97,6 +103,7 @@ def pytest_collection_modifyitems(config, items):
             (browser == "firefox" and screen == "mobile")
             or (item.get_closest_marker("looks") and browser != "chromium")
             or (item.get_closest_marker("once") and (browser, screen) != ("chromium", "desktop"))
+            or (sys.platform == "win32" and browser == "webkit" and item.originalname in NEEDS_TAB_TO_REACH_LINKS)
         )
         (drop if pointless else keep).append(item)
     config.hook.pytest_deselected(items=drop)
@@ -115,7 +122,7 @@ def base_url():
     worker = os.environ.get("PYTEST_XDIST_WORKER", "gw0")
     port = 4173 + int(worker.removeprefix("gw"))
     server = subprocess.Popen(
-        [ROOT / "node_modules/.bin/serve", site, "-l", str(port), "--no-port-switching"],
+        ["node", ROOT / "node_modules/serve/build/main.js", site, "-l", str(port), "--no-port-switching"],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )

@@ -57,7 +57,8 @@ SITE_DIR=/path/to/built/site uv run pytest       # a local build instead
 
 After a design change on purpose, approve the new screenshots with
 `UPDATE_LOOKS=1 uv run pytest -m looks`, and look at them before committing.
-Linux has its own copy of some, explained in `tests/test_looks.py`.
+Linux and Windows have their own copies of some, explained in `tests/test_looks.py`.
+On Windows, WebKit leaves out the tests that Tab through links, because it skips them there.
 
 ## What it doesn't cover
 

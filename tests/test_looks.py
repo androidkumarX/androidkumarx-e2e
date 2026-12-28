@@ -13,6 +13,8 @@ then look at the changed pictures before committing them.
 Linux spaces letters a few pixels wider than a Mac. Where that adds up to
 too much, tests/looks/linux/ has its own copy, which GitHub uses. After a
 design change, take those from the failed run's "failed-chromium" download.
+Windows draws light text on dark a little bolder: its copies are in
+tests/looks/win32/, and come from test-results/looks/ after a failed run there.
 """
 
 import io
